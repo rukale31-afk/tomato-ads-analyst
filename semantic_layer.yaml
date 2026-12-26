@@ -1,0 +1,32 @@
+database: DuckDB
+tables:
+  dim_restaurants:
+    description: 1,080 restaurants across 9 Indian cities
+    columns: [restaurant_id, name, city, cuisine, rating, avg_item_price, onboarded_at, city_launch_date]
+  dim_campaigns:
+    description: Boost ad campaigns
+    columns: [campaign_id, restaurant_id, start_date, end_date, cpc_bid_inr, daily_budget_inr, objective]
+  dim_calendar:
+    description: Daily city calendar from 2026-04-06 to 2026-10-04 (project_week 1 to 26)
+    columns: [date, city, rain_mm, is_festival, festival_name, project_week]
+  fact_orders:
+    description: Deduplicated orders (status is delivered, cancelled, or payment_failed)
+    columns: [order_id, restaurant_id, customer_id, city, order_ts, date, platform, app_version, payment_method, items_value_inr, delivery_fee_inr, discount_inr, net_order_value_inr, status]
+  fact_ad_clicks:
+    description: Deduplicated Boost ad clicks
+    columns: [click_id, restaurant_id, customer_id, click_ts, date, campaign_id, cost_inr, platform]
+  fact_ad_impressions:
+    description: Daily campaign impressions
+    columns: [campaign_id, date, impressions, viewable_impressions]
+  fact_sessions:
+    description: Daily app sessions by city, platform, and app_version
+    columns: [city, date, platform, app_version, sessions]
+
+metrics:
+  GMV: "SUM(items_value_inr) WHERE status = 'delivered'"
+  Ad_Spend: "SUM(cost_inr) from fact_ad_clicks"
+  CTR: "SUM(clicks) * 1.0 / NULLIF(SUM(impressions), 0)"
+  Attributed_Orders: "Delivered orders where customer_id and restaurant_id match a click within 24 hours (EPOCH(order_ts) - EPOCH(click_ts) BETWEEN 0 AND 86400)"
+  Conversion_Rate: "Attributed_Orders * 1.0 / NULLIF(Total_Clicks, 0)"
+  ROAS: "Attributed_Orders_GMV / NULLIF(Ad_Spend, 0)"
+
